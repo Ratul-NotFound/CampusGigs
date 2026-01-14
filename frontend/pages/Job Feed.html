@@ -1,0 +1,310 @@
+<?php
+// Include database connection
+include('db_connection.php');
+
+// Fetch jobs from the database
+$sql = "SELECT * FROM jobs ORDER BY created_at DESC";
+$result = $conn->query($sql);
+
+// Job posting handling
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $category = $_POST['category'];
+    $budget = $_POST['budget'];
+    $deadline = $_POST['deadline'];
+    $time = $_POST['time'];
+    $description = $_POST['description'];
+
+    // Insert new job into the database
+    $stmt = $conn->prepare("INSERT INTO jobs (category, budget, deadline, time, description) VALUES (?, ?, ?, ?, ?)");
+    $stmt->bind_param("sssss", $category, $budget, $deadline, $time, $description);
+    $stmt->execute();
+    $stmt->close();
+
+    // Redirect to the same page to refresh the job feed
+    header("Location: job_feed.php");
+    exit();
+}
+
+$conn->close();
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Feed - CampusGigs</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f7f9fc;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Navbar Styles */
+        .navbar {
+            background: linear-gradient(90deg, #003366, #0056b3);
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .navbar-brand {
+            font-weight: 600;
+            color: white;
+            font-size: 1.8rem;
+        }
+
+        .navbar-nav .nav-link {
+            font-weight: 500;
+            color: white !important;
+            font-size: 1.1rem;
+        }
+
+        .navbar-nav .nav-link:hover {
+            color: #f8f9fa !important;
+            background-color: transparent;
+            border-bottom: 3px solid #f8f9fa;
+        }
+
+        /* Job Feed Container */
+        .job-feed-container {
+            max-width: 1100px;
+            margin: 50px auto;
+            padding: 40px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .job-card {
+            background: #f9f9f9;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            margin-bottom: 25px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .job-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .job-card h5 {
+            color: #003366;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .job-card p {
+            font-size: 1rem;
+            color: #555;
+            margin-bottom: 15px;
+        }
+
+        .job-card .budget {
+            color: #27ae60;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .btn-apply {
+            background-color: #0056b3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-weight: 600;
+            border-radius: 6px;
+        }
+
+        /* Modal for Posting Jobs */
+        .post-job-btn {
+            display: inline-block;
+            padding: 12px 20px;
+            background-color: #28a745;
+            color: white;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 30px;
+            transition: background-color 0.3s ease;
+        }
+
+        .post-job-btn:hover {
+            background-color: #218838;
+        }
+
+        /* Enhanced Modal Form */
+        .modal-content {
+            border-radius: 12px;
+        }
+
+        .modal-header {
+            background-color: #0056b3;
+            color: white;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+            padding: 15px;
+        }
+
+        .modal-title {
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+
+        .modal-body {
+            background-color: #f9f9f9;
+            padding: 30px;
+            color: #333;
+        }
+
+        .form-control {
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 1rem;
+            border: 2px solid #ddd;
+            margin-bottom: 15px;
+            transition: border-color 0.3s;
+        }
+
+        .form-control:focus {
+            border-color: #0056b3;
+            box-shadow: 0 0 5px rgba(0, 86, 179, 0.2);
+        }
+
+        .form-select {
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 1rem;
+            border: 2px solid #ddd;
+            margin-bottom: 15px;
+        }
+
+        .form-select:focus {
+            border-color: #0056b3;
+            box-shadow: 0 0 5px rgba(0, 86, 179, 0.2);
+        }
+
+        .btn-post-job {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            width: 100%;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .btn-post-job:hover {
+            background-color: #218838;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Navigation Header -->
+    <nav class="navbar navbar-expand-lg navbar-light">
+        <div class="container">
+            <a class="navbar-brand" href="#">CampusGigs</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="#">Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#">Profile</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="#">Jobs</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#">Messages</a></li>
+                    
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Job Feed Section -->
+    <div class="job-feed-container">
+        <!-- Post Job Button -->
+        <button class="post-job-btn" data-bs-toggle="modal" data-bs-target="#postJobModal">Post a Job</button>
+
+        <!-- Job Feed -->
+        <div id="jobFeed">
+            <!-- Jobs will be dynamically loaded here using PHP -->
+            <?php
+            $conn = new mysqli("localhost", "root", "", "campusgigs");
+            $sql = "SELECT * FROM jobs ORDER BY created_at DESC";
+            $result = $conn->query($sql);
+
+            if ($result->num_rows > 0) {
+                while ($row = $result->fetch_assoc()) {
+                    echo "
+                    <div class='job-card'>
+                        <h5>" . $row['category'] . " - $" . $row['budget'] . "</h5>
+                        <p><strong>Deadline:</strong> " . $row['deadline'] . "</p>
+                        <p>" . $row['description'] . "</p>
+                        <div class='budget'>$" . $row['budget'] . "</div>
+                        <button class='btn-apply'>Apply Now</button>
+                    </div>";
+                }
+            } else {
+                echo "<p>No jobs available at the moment.</p>";
+            }
+            $conn->close();
+            ?>
+        </div>
+    </div>
+
+    <!-- Modal for Posting Jobs -->
+    <div class="modal fade" id="postJobModal" tabindex="-1" aria-labelledby="postJobModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="postJobModalLabel">Post a Job</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form action="job_feed.php" method="POST">
+                        <label for="category">Select Job Category</label>
+                        <select id="category" name="category" class="form-select" required>
+                            <option value="assignment">Assignment & Research Help</option>
+                            <option value="graphic_design">Graphic Design & Poster Making</option>
+                            <option value="photography">Photography & Videography</option>
+                            <option value="marketing">Marketing & Social Media</option>
+                            <option value="event_planning">Event Planning & Decoration</option>
+                            <option value="coding">Tech & Coding Support</option>
+                            <option value="lab_report">Lab Report Writing</option>
+                            <option value="sketch">Sketch Making</option>
+                            <option value="presentation">Presentation Slide Making</option>
+                            <option value="content_writing">Content Writing & Proofreading</option>
+                            <option value="resume_writing">Resume & Cover Letter Writing</option>
+                        </select>
+
+                        <label for="budget">Budget</label>
+                        <input type="number" id="budget" name="budget" class="form-control" placeholder="Enter Budget" required>
+
+                        <label for="deadline">Deadline</label>
+                        <input type="date" id="deadline" name="deadline" class="form-control" required>
+
+                        <label for="time">Time</label>
+                        <input type="time" id="time" name="time" class="form-control" required>
+
+                        <label for="description">Job Description</label>
+                        <textarea id="description" name="description" class="form-control" placeholder="Provide more details about the job" rows="5" required></textarea>
+
+                        <button type="submit" class="btn-post-job">Post Job</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
